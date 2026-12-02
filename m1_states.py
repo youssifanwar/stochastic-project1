@@ -24,3 +24,4 @@ for i, c in enumerate(data["cnt"]):
 
 print("how many days in each state:", np.bincount(states))
 np.save("states.npy", states)
+np.save("workingday.npy", data["workingday"].values)
