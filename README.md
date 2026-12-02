@@ -35,3 +35,46 @@ M3 owns the final transition matrix. M2's matrix is only used for the checks; th
 ## Notes
 - `m1_states.py` is a script (it runs and rewrites `states.npy` on import), so it is not imported; M1's thresholds (3740, 5312) are re-declared in M2 and cross-checked against `states.npy`.
 - Git may show `day.csv` and `m1_states.py` as modified because of line endings only; M2 did not change them.
+
+# M5: Steady-State Distribution Analysis (R4)
+
+**Module:** `m5_steady_state.py` | **Tests:** `test_m5_steady_state.py` (4/4 passed) | **Figure:** `figures/m5/fig1_steady_state.png`
+
+## 1. Method
+
+Using the 3-state daily demand transition matrix $P$ estimated from `day.csv` (`states.npy`):
+
+$$
+P = \begin{bmatrix}
+0.802469 & 0.176955 & 0.020576 \\
+0.176230 & 0.659836 & 0.163934 \\
+0.020576 & 0.164609 & 0.814815
+\end{bmatrix}
+$$
+
+Because every entry of $P$ is strictly positive, the Markov chain is irreducible and aperiodic (regular), guaranteeing a unique steady-state distribution $\pi = [\pi_0, \pi_1, \pi_2]$ satisfying $\pi P = \pi$ and $\sum_i \pi_i = 1$.
+
+To solve for $\pi$ exactly, we form the linear system $(P^T - I)\pi = 0$, replace the final equation with the normalization constraint $\pi_0 + \pi_1 + \pi_2 = 1$, and solve $A\pi = b$ via `np.linalg.solve(A, b)`.
+
+## 2. Exact Steady-State Distribution & Verification
+
+| Demand State | Daily Rental Range (`cnt`) | Steady-State ($\pi_i$) | Long-Run Share | Empirical Share (`day.csv`) |
+|---|---|---|---|---|
+| 0 — Low | $\le 3,740$ | 0.332877 | 33.29% | 33.38% |
+| 1 — Medium | $3,741\text{–}5,312$ | 0.334247 | 33.42% | 33.38% |
+| 2 — High | $> 5,312$ | 0.332877 | 33.29% | 33.24% |
+
+**Verification checks:**
+- **Normalization ($\sum \pi_i = 1$):** Passed (`1.000000000000`).
+- **Invariance ($\pi P = \pi$):** Passed (maximum absolute error $5.55 \times 10^{-17}$, machine precision).
+- **Convergence ($P^{100}$):** Every row of $P^{100}$ converges to `[0.332877, 0.334247, 0.332877]`, matching $\pi$ within a maximum absolute difference of $2.47 \times 10^{-11}$.
+
+## 3. Interpretation
+
+In the long run—regardless of whether the system starts on a Low, Medium, or High rental day—Capital Bikeshare spends approximately **33.29%** of days in Low demand, **33.42%** in Medium demand, and **33.29%** in High demand.
+
+Two features of the data explain this result:
+1. **Quantile-based discretization:** Because the 3 states were partitioned at the 33% and 67% quantiles of `cnt`, the empirical frequencies are nearly uniform (~1/3 each), and the steady-state distribution closely reproduces them (within 0.1 percentage points).
+2. **Persistence vs. long-run balance:** Although demand is sticky from one day to the next (80.25% probability of staying Low, 65.98% Medium, and 81.48% High), the off-diagonal transitions between adjacent states are nearly symmetric ($P_{01} \approx P_{10} \approx 0.177$ and $P_{12} \approx P_{21} \approx 0.164$), keeping long-run occupancy balanced across all three regimes.
+
+![Steady-State Distribution](figures/m5/fig1_steady_state.png)
