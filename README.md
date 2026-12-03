@@ -45,6 +45,65 @@ M3 owns the final transition matrix. M2's matrix is only used for the checks; th
 
 
 
+# M3: Transition Matrix P and State Diagram (R2)
+
+**Module:** `m3_transition_matrix.py` | **Tests:** `test_m3_transition_matrix.py` (14/14 passed) | **Figure:** `figures/m3/fig1_state_diagram.png`
+
+## 1. Method
+
+M3 estimates the probability of tomorrow's demand state given today's state. M1 sorts Capital Bikeshare's `day.csv` by date, maps the daily total `cnt` to the states below, and saves the sequence in `states.npy`. M3 reuses M2's state ordering and input validation, then computes the counts and probabilities directly in NumPy.
+
+| State | Daily rental count | Observed days |
+| ----- | ------------------ | ------------: |
+| 0 — Low | `cnt <= 3740` | 244 |
+| 1 — Medium | `3740 < cnt <= 5312` | 244 |
+| 2 — High | `cnt > 5312` | 243 |
+
+Start with a $3\times3$ zero matrix and add 1 to $C_{ij}$ for each consecutive pair $(X_t, X_{t+1})=(i,j)$. Row $i$ represents the current state and column $j$ the next state. Divide each cell by the outgoing total for its row to get the one-day transition probability.
+
+$$
+C_{ij} = \sum_{t=0}^{T-2}\mathbf{1}\{X_t=i,\ X_{t+1}=j\},
+\qquad
+P_{ij} = \frac{C_{ij}}{\sum_k C_{ik}}.
+$$
+
+## 2. Results
+
+The 731 daily observations run from 2011-01-01 through 2012-12-31 and yield 730 consecutive pairs. The last day is Low and has no following observation, so Low has 244 appearances and 243 outgoing transitions. The transition between the two calendar years is included.
+
+$$
+C = \begin{bmatrix}
+195 & 43 & 5 \\
+43 & 161 & 40 \\
+5 & 40 & 198
+\end{bmatrix},
+\qquad
+P = \begin{bmatrix}
+0.802469 & 0.176955 & 0.020576 \\
+0.176230 & 0.659836 & 0.163934 \\
+0.020576 & 0.164609 & 0.814815
+\end{bmatrix}
+$$
+
+The outgoing totals are `[243, 244, 243]`. Each row of the full-precision $P$ sums to 1, as verified by `np.allclose`. The count matrix matches M2 exactly, and $P$ matches both M2's normalization and M5's `load_transition_matrix()`. All 14 M3 tests passed, along with the 19 M2, 5 M4, and 4 M5 tests.
+
+The diagonal is the largest entry in each row. Demand stays Low with probability 80.25%, Medium with 65.98%, and High with 81.48%. Direct jumps between Low and High occur with probability about 2.06% in either direction. The diagram labels each one-day probability to four decimal places. A loop shows the probability of staying in the same state.
+
+![One-day state transition diagram](figures/m3/fig1_state_diagram.png)
+
+## 3. Reuse and execution
+
+- `build_transition_matrix(states)` returns `(counts, P)`. If a state has no outgoing observations, it raises `ValueError` before normalization.
+- `plot_state_diagram(P, out_path="figures/m3/fig1_state_diagram.png")` saves the diagram as a 300 DPI PNG.
+- M4 can use $P$ for n-step transitions, M5 for steady-state analysis, and M6/M7 as the starting matrix for absorption analysis. Subgroup analyses in M8 must keep track of date gaps and boundaries between sequences.
+
+Run from the repository root.
+
+```bash
+python -B m3_transition_matrix.py
+python -B -m unittest -v test_m3_transition_matrix
+```
+
 # M4: n-Step Behavior, $\pi_0 P^n$ (R3)
 
 **Module:** `m4_nstep.py` | **Tests:** `test_m4_nstep.py` (5/5 passed) | **Figure:** `figures/m4/fig1_nstep_evolution.png`
