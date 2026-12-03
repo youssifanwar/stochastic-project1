@@ -185,3 +185,44 @@ Two features of the data explain this result:
 2. **Persistence vs. long-run balance:** Although demand is sticky from one day to the next (80.25% probability of staying Low, 65.98% Medium, and 81.48% High), the off-diagonal transitions between adjacent states are nearly symmetric ($P_{01} \approx P_{10} \approx 0.177$ and $P_{12} \approx P_{21} \approx 0.164$), keeping long-run occupancy balanced across all three regimes.
 
 ![Steady-State Distribution](figures/m5/fig1_steady_state.png)
+
+# M6: Canonical Form and Fundamental Matrix N (R5)
+
+**Module:** `m6_canonical_form.py` | **Tests:** `test_m6_canonical_form.py` (7/7 passed) | **Figure:** `figures/m6/fig1_fundamental_matrix.png`
+
+## 1. Method
+
+The daily chain has no natural absorbing state, so High demand (state 2) is made the absorbing target by replacing row 2 of $P$ with $[0, 0, 1]$. With transient states (Low, Medium) first and the absorbing state last, the matrix is in canonical form:
+
+$$
+P_{abs} = \begin{bmatrix} Q & R \\ 0 & 1 \end{bmatrix},
+\qquad
+N = (I - Q)^{-1}.
+$$
+
+## 2. Results
+
+$$
+Q = \begin{bmatrix} 0.802469 & 0.176955 \\ 0.176230 & 0.659836 \end{bmatrix},
+\quad
+R = \begin{bmatrix} 0.020576 \\ 0.163934 \end{bmatrix},
+\quad
+N = \begin{bmatrix} 9.4468 & 4.9143 \\ 4.8941 & 5.4857 \end{bmatrix}
+$$
+
+Each row of $[Q\ R]$ sums to 1. $N$ matches the series $I + Q + Q^2 + \dots$ to $2\times10^{-14}$.
+
+## 3. Interpretation
+
+$N_{ij}$ is the expected number of days spent in transient state $j$ before the first High day, starting from $i$. Starting from Low, a run spends about 9.45 days in Low and 4.91 days in Medium before High is first reached. Starting from Medium, it spends about 4.89 days in Low and 5.49 days in Medium. The large diagonal entries come from the persistence of the chain: High is only reached from Low with probability 0.021 per day and from Medium with 0.164 per day. The row sums of $N$ give the expected steps $t$ (14.36 and 10.38 days), computed in M7.
+
+![Fundamental matrix](figures/m6/fig1_fundamental_matrix.png)
+
+## 4. How to run (from the repository root)
+
+```
+python m6_canonical_form.py
+python -m unittest test_m6_canonical_form
+```
+
+`run_canonical_analysis()` returns `N` and `R`, which can be passed directly to M7's `run_absorption_analysis(N, R)`.
