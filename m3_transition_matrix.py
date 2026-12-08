@@ -30,10 +30,7 @@ def build_transition_matrix(states):
     counts = np.zeros((N_STATES, N_STATES), dtype=np.int64)
 
     # Each pair contributes once. The last day has no following observation.
-    for t in range(len(states) - 1):
-        i = states[t]
-        j = states[t + 1]
-        counts[i, j] += 1
+    np.add.at(counts, (states[:-1], states[1:]), 1)
 
     row_totals = counts.sum(axis=1, keepdims=True)
     missing = np.flatnonzero(row_totals[:, 0] == 0)
@@ -116,7 +113,7 @@ def plot_state_diagram(P, out_path="figures/m3/fig1_state_diagram.png"):
 
         ax.set(xlim=(-3.6, 3.6), ylim=(-2.12, 3.33), aspect="equal")
         ax.axis("off")
-        fig.suptitle("Project 1 (M3): Daily Demand State Transitions", fontsize=17,
+        fig.suptitle("Daily Demand State Transitions", fontsize=17,
                      fontweight="bold", color=ink, y=0.95)
         fig.text(0.5, 0.89, "Capital Bikeshare  |  One step = one day", ha="center",
                  fontsize=11, color="#4a647c")

@@ -3,42 +3,17 @@ Project 1 - M7: Absorption Probabilities & Expected Steps (R5)
 Computes the absorption probability matrix B = N @ R and the expected
 number of steps until absorption t = N @ 1, where High demand (state 2)
 is set as the absorbing target state.
-
-Accepts (N, R) directly from M6, or falls back to building them from
-states.npy via M5/M2 helpers so this module runs standalone.
 """
 
-import os
+from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
 from m5_steady_state import load_transition_matrix
+from m6_canonical_form import canonical_form, fundamental_matrix
 
 TRANSIENT_LABELS = ["Low (<= 3,740)", "Medium (3,741-5,312)"]
 TARGET_LABEL = "High (> 5,312)"
-
-
-def _fallback_canonical_and_N(
-    P: np.ndarray, absorbing_state: int = 2
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """
-    Fallback for M6: make `absorbing_state` absorbing, partition into Q and R,
-    and compute the fundamental matrix N = (I - Q)^(-1).
-    """
-    P_abs = np.asarray(P, dtype=float).copy()
-    n = P_abs.shape[0]
-    transient_idx = [i for i in range(n) if i != absorbing_state]
-    order = transient_idx + [absorbing_state]
-
-    P_abs[absorbing_state, :] = 0.0
-    P_abs[absorbing_state, absorbing_state] = 1.0
-    P_canon = P_abs[np.ix_(order, order)]
-
-    k = len(transient_idx)
-    Q = P_canon[:k, :k]
-    R = P_canon[:k, k:]
-    N = np.linalg.inv(np.eye(k) - Q)
-    return Q, R, N
 
 
 def compute_absorption_probabilities(N: np.ndarray, R: np.ndarray) -> np.ndarray:
@@ -53,10 +28,7 @@ def compute_absorption_probabilities(N: np.ndarray, R: np.ndarray) -> np.ndarray
 
 def compute_expected_steps(N: np.ndarray) -> np.ndarray:
     """Compute expected steps until absorption t = N @ 1 (as a 1-D vector)."""
-    N = np.asarray(N, dtype=float)
-    ones = np.ones((N.shape[1], 1), dtype=float)
-    t = N @ ones
-    return t.ravel()
+    return np.asarray(N, dtype=float).sum(axis=1)
 
 
 def run_absorption_analysis(
@@ -64,10 +36,11 @@ def run_absorption_analysis(
     R: np.ndarray | None = None,
     states_path: str = "states.npy",
 ) -> dict:
-    """Run full M7 absorption analysis using M6's (N, R) or standalone fallback."""
+    """Run full M7 absorption analysis using M6's (N, R) or computing them via M6."""
     if N is None or R is None:
         _, P = load_transition_matrix(states_path)
-        Q, R, N = _fallback_canonical_and_N(P, absorbing_state=2)
+        _, Q, R, _ = canonical_form(P, target=2)
+        N = fundamental_matrix(Q)
     else:
         Q = None
 
@@ -78,10 +51,10 @@ def run_absorption_analysis(
 
 def plot_expected_steps(
     t: np.ndarray,
-    out_path: str = os.path.join("figures", "m7", "fig1_expected_steps.png"),
+    out_path: str = str(Path("figures") / "m7" / "fig1_expected_steps.png"),
 ) -> str:
     """Save a bar chart of expected days until first reaching High demand."""
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     x = np.arange(len(t))
 
     fig, ax = plt.subplots(figsize=(6.8, 4.2))
@@ -101,7 +74,7 @@ def plot_expected_steps(
     ax.set_xticks(x)
     ax.set_xticklabels(TRANSIENT_LABELS)
     ax.set_ylabel("Expected Steps (Days)")
-    ax.set_title(f"Project 1 (M7): Expected Days Until First {TARGET_LABEL} Day")
+    ax.set_title(f"Expected Days Until First {TARGET_LABEL} Day")
     ax.set_ylim(0, max(t) * 1.18)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 

@@ -1,27 +1,32 @@
+"""P1-M1: Load day.csv and discretize daily bike rentals into Low/Medium/High states."""
+
+from pathlib import Path
 import numpy as np
 import pandas as pd
 
-# read the daily data and sort it by date
-data = pd.read_csv("day.csv")
-data = data.sort_values("dteday")
+LOW_LIMIT = 3740
+HIGH_LIMIT = 5312
 
-# check the data
-print("rows, cols:", data.shape)
-print("missing in cnt:", data["cnt"].isnull().sum())
-print("min and max:", data["cnt"].min(), data["cnt"].max())
 
-# 0 = low (<= 3740), 1 = medium (3741 to 5312), 2 = high (> 5312)
-low_limit = 3740
-high_limit = 5312
-states = np.zeros(len(data), dtype=int)
-for i, c in enumerate(data["cnt"]):
-    if c <= low_limit:
-        states[i] = 0
-    elif c <= high_limit:
-        states[i] = 1
-    else:
-        states[i] = 2
+def discretize_demand(cnt, low_limit: int = LOW_LIMIT, high_limit: int = HIGH_LIMIT) -> np.ndarray:
+    """Map daily rental counts to 0 (Low), 1 (Medium), 2 (High)."""
+    cnt = np.asarray(cnt)
+    return np.select([cnt <= low_limit, cnt <= high_limit], [0, 1], default=2).astype(int)
 
-print("how many days in each state:", np.bincount(states))
-np.save("states.npy", states)
-np.save("workingday.npy", data["workingday"].values)
+
+def load_and_discretize(csv_path: str | Path = "day.csv"):
+    """Load day.csv sorted by date and return (df, states, workingday)."""
+    df = pd.DataFrame(pd.read_csv(csv_path)).sort_values("dteday").reset_index(drop=True)
+    states = discretize_demand(df["cnt"].to_numpy())
+    workingday = df["workingday"].to_numpy(dtype=int)
+    return df, states, workingday
+
+
+if __name__ == "__main__":
+    data, states, workingday = load_and_discretize("day.csv")
+    print("rows, cols:", data.shape)
+    print("missing in cnt:", data["cnt"].isnull().sum())
+    print("min and max:", data["cnt"].min(), data["cnt"].max())
+    print("how many days in each state:", np.bincount(states, minlength=3))
+    np.save("states.npy", states)
+    np.save("workingday.npy", workingday)

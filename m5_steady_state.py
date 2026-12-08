@@ -5,7 +5,7 @@ bike-sharing Markov chain via the linear system (P^T - I) * pi = 0
 with sum(pi) = 1, and verifies convergence against P^100.
 """
 
-import os
+from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -39,8 +39,10 @@ def compute_steady_state(P: np.ndarray) -> np.ndarray:
     b = np.zeros(n)
     b[-1] = 1.0
 
-    pi = np.linalg.solve(A, b)
-    return pi
+    try:
+        return np.linalg.solve(A, b)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("Steady-state system is singular (chain may not have a unique stationary distribution).") from exc
 
 
 def verify_steady_state(
@@ -77,10 +79,10 @@ def verify_steady_state(
 def plot_steady_state(
     pi: np.ndarray,
     empirical: np.ndarray | None = None,
-    out_path: str = os.path.join("figures", "m5", "fig1_steady_state.png"),
+    out_path: str = str(Path("figures") / "m5" / "fig1_steady_state.png"),
 ) -> str:
     """Save a bar chart of the steady-state distribution (with optional empirical comparison)."""
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     x = np.arange(len(pi))
 
     fig, ax = plt.subplots(figsize=(7.5, 4.5))
@@ -117,7 +119,7 @@ def plot_steady_state(
     ax.set_xticks(x)
     ax.set_xticklabels(STATE_LABELS)
     ax.set_ylabel("Percentage of Days (%)")
-    ax.set_title("Project 1 (M5): Long-Run Steady-State Demand Distribution")
+    ax.set_title("Long-Run Steady-State Demand Distribution")
     ax.set_ylim(0, max(pi.max(), empirical.max() if empirical is not None else 0) * 100 + 10)
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 

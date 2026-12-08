@@ -14,7 +14,7 @@ and the fundamental matrix N = (I - Q)^(-1) is computed.
 M7 consumes (N, R):  B = N @ R  and  t = N @ 1.
 """
 
-import os
+from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -68,7 +68,11 @@ def run_canonical_analysis(states_path: str = "states.npy", target: int = 2) -> 
     P_canon, Q, R, order = canonical_form(P, target)
     N = fundamental_matrix(Q)
     # Sanity check: N = I + Q + Q^2 + ... (expected visits to each transient state)
-    series = sum(np.linalg.matrix_power(Q, k) for k in range(2000))
+    series = np.zeros_like(Q)
+    q_power = np.eye(Q.shape[0])
+    for _ in range(2000):
+        series += q_power
+        q_power = q_power @ Q
     return {
         "P": P, "P_canon": P_canon, "Q": Q, "R": R, "N": N,
         "order": order, "series_error": float(np.max(np.abs(series - N))),
@@ -77,10 +81,10 @@ def run_canonical_analysis(states_path: str = "states.npy", target: int = 2) -> 
 
 def plot_fundamental_matrix(
     N: np.ndarray,
-    out_path: str = os.path.join("figures", "m6", "fig1_fundamental_matrix.png"),
+    out_path: str = str(Path("figures") / "m6" / "fig1_fundamental_matrix.png"),
 ) -> str:
     """Heatmap of N: expected visits to column state before reaching High."""
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(6.2, 4.6))
     im = ax.imshow(N, cmap="Blues")
     k = N.shape[0]
@@ -95,7 +99,7 @@ def plot_fundamental_matrix(
     ax.set_yticklabels(TRANSIENT_LABELS, fontsize=9)
     ax.set_xlabel("Visited state j")
     ax.set_ylabel("Starting state i")
-    ax.set_title(f"Project 1 (M6): N = (I - Q)^-1\nExpected days in j before first {TARGET_LABEL} day")
+    ax.set_title(f"Fundamental Matrix N = (I - Q)^-1\nExpected days in j before first {TARGET_LABEL} day")
     fig.colorbar(im, ax=ax, fraction=0.046)
     fig.tight_layout()
     fig.savefig(out_path, dpi=150)
