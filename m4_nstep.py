@@ -4,7 +4,7 @@ Computes pi_0 @ P^n for n = 2, 3, 50, records selected n-step transition
 probabilities P^n_ij, and plots state probabilities for n = 1..25.
 """
 
-import os
+from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -39,15 +39,21 @@ def n_step_distribution(pi0: np.ndarray, P: np.ndarray, n: int) -> np.ndarray:
 
 def evolution(pi0: np.ndarray, P: np.ndarray, n_max: int = 25) -> np.ndarray:
     """Rows n=1..n_max of pi_0 @ P^n, built iteratively."""
-    out, pi = [], np.asarray(pi0, dtype=float)
-    for _ in range(n_max):
+    P = validate_transition_matrix(P)
+    pi = np.asarray(pi0, dtype=float)
+    if pi.shape != (P.shape[0],) or not np.isclose(pi.sum(), 1.0) or np.any(pi < 0):
+        raise ValueError("pi0 must be a probability vector matching P.")
+    if n_max < 1 or int(n_max) != n_max:
+        raise ValueError("n_max must be a positive integer.")
+    out = []
+    for _ in range(int(n_max)):
         pi = pi @ P
         out.append(pi)
     return np.array(out)
 
 
-def plot_evolution(traj, pi_inf, out_path=os.path.join("figures", "m4", "fig1_nstep_evolution.png")):
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+def plot_evolution(traj, pi_inf, out_path=str(Path("figures") / "m4" / "fig1_nstep_evolution.png")):
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     steps = np.arange(1, traj.shape[0] + 1)
     fig, ax = plt.subplots(figsize=(8, 5))
     for k, name in enumerate(STATE_NAMES):
